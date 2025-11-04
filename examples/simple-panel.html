@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple VR Panel Example</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        #renderCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #enterVR {
+            position: absolute;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 30px;
+            font-size: 18px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            z-index: 1000;
+        }
+
+        #enterVR:hover {
+            background: #218838;
+        }
+
+        #log {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 300px;
+            max-height: 400px;
+            background: rgba(0, 0, 0, 0.8);
+            color: #00ff00;
+            font-family: monospace;
+            font-size: 12px;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="renderCanvas"></canvas>
+    <button id="enterVR" onclick="enterVR()">Enter VR</button>
+    <div id="log"></div>
+
+    <!-- Babylon.js -->
+    <script src="https://cdn.babylonjs.com/babylon.js"></script>
+    <script src="https://cdn.babylonjs.com/gui/babylon.gui.min.js"></script>
+
+    <!-- VR Panel Library -->
+    <script src="../src/vr-panel.js"></script>
+
+    <script>
+        let canvas, engine, scene, xrHelper, panel;
+
+        function log(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEl = document.getElementById('log');
+            logEl.innerHTML += `[${timestamp}] ${message}\n`;
+            logEl.scrollTop = logEl.scrollHeight;
+            console.log(message);
+        }
+
+        // Initialize Babylon.js scene
+        function initScene() {
+            canvas = document.getElementById('renderCanvas');
+            engine = new BABYLON.Engine(canvas, true);
+            scene = new BABYLON.Scene(engine);
+            scene.clearColor = new BABYLON.Color4(0.1, 0.1, 0.2, 1);
+
+            // Camera
+            const camera = new BABYLON.FreeCamera('camera', new BABYLON.Vector3(0, 1.6, -3), scene);
+            camera.setTarget(BABYLON.Vector3.Zero());
+            camera.attachControl(canvas, true);
+
+            // Light
+            const light = new BABYLON.HemisphericLight('light', new BABYLON.Vector3(0, 1, 0), scene);
+            light.intensity = 0.7;
+
+            // Ground
+            const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: 10, height: 10 }, scene);
+            const groundMat = new BABYLON.StandardMaterial('groundMat', scene);
+            groundMat.diffuseColor = new BABYLON.Color3(0.3, 0.3, 0.4);
+            ground.material = groundMat;
+
+            // Some reference objects
+            const sphere = BABYLON.MeshBuilder.CreateSphere('sphere', { diameter: 0.5 }, scene);
+            sphere.position.y = 1.5;
+            const sphereMat = new BABYLON.StandardMaterial('sphereMat', scene);
+            sphereMat.diffuseColor = new BABYLON.Color3(1, 0.5, 0);
+            sphere.material = sphereMat;
+
+            const box = BABYLON.MeshBuilder.CreateBox('box', { size: 0.3 }, scene);
+            box.position.set(-1, 1, 0);
+            const boxMat = new BABYLON.StandardMaterial('boxMat', scene);
+            boxMat.diffuseColor = new BABYLON.Color3(0, 1, 0.5);
+            box.material = boxMat;
+
+            // Render loop
+            engine.runRenderLoop(() => {
+                scene.render();
+            });
+
+            window.addEventListener('resize', () => {
+                engine.resize();
+            });
+
+            log('✓ Scene initialized');
+            log('Click "Enter VR" to see the panel');
+        }
+
+        // Enter VR and create panel
+        async function enterVR() {
+            try {
+                log('Creating WebXR experience...');
+
+                // Create XR helper
+                xrHelper = await scene.createDefaultXRExperienceAsync({
+                    floorMeshes: [scene.getMeshByName('ground')]
+                });
+
+                log('✓ Entered VR');
+
+                // Wait a moment for VR to initialize
+                setTimeout(() => {
+                    createPanel();
+                }, 1000);
+
+            } catch (error) {
+                log(`✗ VR initialization failed: ${error.message}`);
+                console.error(error);
+            }
+        }
+
+        // Create VR panel with buttons
+        function createPanel() {
+            log('Creating VR panel...');
+
+            // Define buttons (3x3 grid)
+            const buttons = [
+                // Row 0
+                { id: 'btn1', label: 'Button 1', row: 0, col: 0 },
+                { id: 'btn2', label: 'Button 2', row: 0, col: 1 },
+                { id: 'btn3', label: 'Button 3', row: 0, col: 2 },
+                // Row 1
+                { id: 'btn4', label: 'Action A', row: 1, col: 0 },
+                { id: 'btn5', label: 'Action B', row: 1, col: 1 },
+                { id: 'btn6', label: 'Action C', row: 1, col: 2 },
+                // Row 2
+                { id: 'btn7', label: 'Option X', row: 2, col: 0 },
+                { id: 'btn8', label: 'Option Y', row: 2, col: 1 },
+                { id: 'btn9', label: 'Option Z', row: 2, col: 2 },
+            ];
+
+            // Create panel
+            panel = new VRPanel({
+                scene: scene,
+                name: 'controlPanel',
+                width: 4,
+                height: 4,
+                buttons: buttons,
+                position: { x: 0, y: 0, z: 10 },
+                draggable: true,
+                onButtonClick: (config) => {
+                    log(`✓ Button clicked: ${config.label} (${config.id})`);
+
+                    // Example: Update button label after click
+                    panel.updateButton(config.id, {
+                        label: '✓ Clicked!'
+                    });
+
+                    // Reset after 1 second
+                    setTimeout(() => {
+                        panel.updateButton(config.id, {
+                            label: config.label
+                        });
+                    }, 1000);
+                },
+                onHover: (config) => {
+                    log(`Hovering: ${config.label}`);
+                },
+                style: {
+                    backgroundColor: '#000000',
+                    borderColor: '#00ff88',
+                    borderThickness: 3,
+                    alpha: 0.7,
+                    buttonHoverColor: '#00ff88'
+                }
+            });
+
+            log('✓ VR panel created!');
+            log('Use controller to grab handle and drag panel');
+            log('Point at buttons to interact');
+
+            // Position panel in front of user
+            panel.setPosition(0, 0, 10);
+        }
+
+        // Make functions available globally
+        window.scene = () => scene;
+        window.panel = () => panel;
+
+        // Initialize on load
+        window.addEventListener('DOMContentLoaded', () => {
+            log('Initializing Babylon.js VR UI Toolkit Example');
+            initScene();
+        });
+    </script>
+</body>
+</html>
